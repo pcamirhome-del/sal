@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام المبيعات الذكي</title>
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700&family=Outfit:wght@300;400;600&display=swap"
+        rel="stylesheet">
+
+    <!-- Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Excel Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+    <!-- Markdown Parser for AI responses -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+    <!-- Tailwind CSS (for rapid premium styling) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#6366f1',
+                        secondary: '#ec4899',
+                        dark: '#0f172a',
+                        glass: 'rgba(255, 255, 255, 0.05)'
+                    },
+                    fontFamily: {
+                        cairo: ['Cairo', 'sans-serif'],
+                        outfit: ['Outfit', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .bg-glass {
+                @apply bg-white/5 backdrop-blur-lg border border-white/10;
+            }
+            .input {
+                @apply w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-primary transition-all;
+            }
+            .btn {
+                @apply px-4 py-2 rounded-xl font-semibold transition-all shadow-lg active:scale-95;
+            }
+            .btn-primary {
+                @apply bg-gradient-to-r from-primary to-secondary text-white hover:opacity-90 shadow-primary/25;
+            }
+            .btn-secondary {
+                @apply bg-white/10 text-white hover:bg-white/20;
+            }
+            .card {
+                @apply bg-glass rounded-2xl border border-white/10;
+            }
+        }
+    </style>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body class="bg-gray-900 text-white font-cairo overflow-hidden">
+
+    <div id="app" class="flex h-screen w-full relative">
+
+        <!-- Sidebar -->
+        <aside
+            class="w-72 bg-glass border-l border-white/10 flex flex-col backdrop-blur-xl z-20 transition-all duration-300 transform"
+            id="sidebar">
+            <div class="p-6 border-b border-white/10 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div
+                        class="w-10 h-10 rounded-xl bg-gradient-to-tr from-primary to-secondary flex items-center justify-center shadow-lg shadow-primary/30">
+                        <i data-lucide="bot" class="text-white w-6 h-6"></i>
+                    </div>
+                    <h1 class="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-white to-gray-400"
+                        id="program-name">AutoSales AI</h1>
+                </div>
+            </div>
+
+            <nav class="flex-1 overflow-y-auto py-4 px-3 space-y-1">
+                <button onclick="router('dashboard')" class="nav-item active">
+                    <i data-lucide="layout-dashboard"></i>
+                    <span>لوحة التحكم</span>
+                </button>
+                <button onclick="router('orders')" class="nav-item">
+                    <i data-lucide="shopping-cart"></i>
+                    <span>الطلبات</span>
+                    <span id="order-badge" class="badge">0</span>
+                </button>
+                <button onclick="router('products')" class="nav-item">
+                    <i data-lucide="package"></i>
+                    <span>المنتجات والمخزون</span>
+                </button>
+                <div class="mt-4 mb-2 px-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">الاتصال</div>
+                <button onclick="router('connection')" class="nav-item text-green-400 hover:text-green-300">
+                    <i data-lucide="qr-code"></i>
+                    <span>ربط الواتساب</span>
+                    <span id="conn-indicator" class="w-2 h-2 rounded-full bg-gray-500 ml-auto"></span>
+                </button>
+                <button onclick="router('chat-sim')" class="nav-item">
+                    <i data-lucide="message-square"></i>
+                    <span>محاكي الواتساب (AI)</span>
+                </button>
+                <div class="mt-4 mb-2 px-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">الإعدادات</div>
+                <button onclick="router('settings')" class="nav-item">
+                    <i data-lucide="settings"></i>
+                    <span>الإعدادات العامة</span>
+                </button>
+                <button onclick="router('delivery')" class="nav-item">
+                    <i data-lucide="truck"></i>
+                    <span>تكاليف الشحن</span>
+                </button>
+                <button onclick="router('developer')" class="nav-item text-yellow-400 hover:text-yellow-300">
+                    <i data-lucide="code"></i>
+                    <span>المطور (Admin)</span>
+                </button>
+            </nav>
+
+            <div class="p-4 border-t border-white/10">
+                <div id="connection-status"
+                    class="flex items-center gap-2 px-3 py-2 rounded-lg bg-green-500/10 border border-green-500/20 text-green-400 text-sm">
+                    <span class="relative flex h-2 w-2">
+                        <span
+                            class="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span>
+                    </span>
+                    <span>النظام متصل</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="flex-1 relative overflow-hidden bg-dot-pattern">
+            <!-- Header -->
+            <header
+                class="h-16 border-b border-white/10 bg-glass backdrop-blur-md flex items-center justify-between px-6 z-10 relative">
+                <div class="flex items-center gap-4">
+                    <h2 id="page-title" class="text-lg font-semibold text-white">لوحة التحكم</h2>
+                </div>
+                <div class="flex items-center gap-4">
+                    <div class="flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/5 border border-white/10">
+                        <i data-lucide="user" class="w-4 h-4 text-gray-400"></i>
+                        <span class="text-sm">Admin User</span>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Views Container -->
+            <div id="views-container" class="relative w-full h-[calc(100vh-64px)] overflow-hidden">
+
+                <!-- Dashboard View -->
+                <div id="view-dashboard" class="view active p-8 overflow-y-auto h-full">
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                        <div class="stat-card from-blue-500/20 to-blue-600/5">
+                            <div class="icon bg-blue-500"><i data-lucide="shopping-bag" class="text-white"></i></div>
+                            <div>
+                                <h3 class="text-gray-400 text-sm">إجمالي الطلبات</h3>
+                                <p class="text-2xl font-bold" id="dashboard-total-orders">0</p>
+                            </div>
+                        </div>
+                        <div class="stat-card from-green-500/20 to-green-600/5">
+                            <div class="icon bg-green-500"><i data-lucide="check-circle" class="text-white"></i></div>
+                            <div>
+                                <h3 class="text-gray-400 text-sm">مبيعات مقبولة</h3>
+                                <p class="text-2xl font-bold" id="dashboard-sales-val">0 ج.م</p>
+                            </div>
+                        </div>
+                        <div class="stat-card from-purple-500/20 to-purple-600/5">
+                            <div class="icon bg-purple-500"><i data-lucide="users" class="text-white"></i></div>
+                            <div>
+                                <h3 class="text-gray-400 text-sm">العملاء</h3>
+                                <p class="text-2xl font-bold">0</p>
+                            </div>
+                        </div>
+                        <div class="stat-card from-orange-500/20 to-orange-600/5">
+                            <div class="icon bg-orange-500"><i data-lucide="box" class="text-white"></i></div>
+                            <div>
+                                <h3 class="text-gray-400 text-sm">المنتجات</h3>
+                                <p class="text-2xl font-bold" id="dashboard-products-count">0</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Recent Activity or Charts could go here -->
+                    <div class="bg-glass border border-white/10 rounded-2xl p-6">
+                        <h3 class="text-lg font-semibold mb-4">نشاط الذكاء الاصطناعي</h3>
+                        <div
+                            class="h-64 flex items-center justify-center text-gray-500 border-2 border-dashed border-white/5 rounded-xl">
+                            مخطط النشاط سيظهر هنا
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Products View -->
+                <div id="view-products" class="view hidden p-8 overflow-y-auto h-full">
+                    <div class="flex justify-between items-center mb-6">
+                        <div class="flex gap-3">
+                            <label for="excel-upload" class="btn btn-primary cursor-pointer flex items-center gap-2">
+                                <i data-lucide="upload"></i> استيراد ملف (Excel/Word)
+                                <input type="file" id="excel-upload" accept=".xlsx, .xls, .doc, .docx" class="hidden">
+                            </label>
+                            <button onclick="renderProductForm()" class="btn btn-secondary flex items-center gap-2">
+                                <i data-lucide="plus"></i> إضافة يدوي
+                            </button>
+                        </div>
+                        <div class="relative">
+                            <input type="text" placeholder="بحث عن منتج..." class="input pl-10 pr-4">
+                            <i data-lucide="search"
+                                class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400"></i>
+                        </div>
+                    </div>
+
+                    <!-- Product List -->
+                    <div class="bg-glass border border-white/10 rounded-2xl overflow-hidden">
+                        <table class="w-full text-right" id="products-table">
+                            <thead class="bg-white/5 text-gray-300">
+                                <tr>
+                                    <th class="p-4">كود</th>
+                                    <th class="p-4">اسم الصنف</th>
+                                    <th class="p-4">السعر</th>
+                                    <th class="p-4">المقاسات</th>
+                                    <th class="p-4">الألوان</th>
+                                    <th class="p-4">الحالة</th>
+                                    <th class="p-4">إجراءات</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-white/5" id="products-list-body">
+                                <!-- JS will populate this -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- WhatsApp Connection View -->
+                <div id="view-connection" class="view hidden p-8 h-full flex flex-col items-center justify-center">
+                    <div class="card p-8 max-w-lg w-full text-center space-y-6">
+                        <div class="space-y-2">
+                            <h2 class="text-2xl font-bold">ربط الواتساب</h2>
+                            <p class="text-gray-400 text-sm">قم بفتح تطبيق واتساب على هاتفك > الأجهزة المرتبطة > ربط
+                                جهاز</p>
+                        </div>
+
+                        <div
+                            class="relative w-64 h-64 mx-auto bg-white p-4 rounded-xl flex items-center justify-center overflow-hidden group">
+                            <!-- QR Code Image -->
+                            <img id="qr-code-img"
+                                src="https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=AutoSalesAI-Auth-Token"
+                                class="w-full h-full object-contain opacity-100 transition-opacity" alt="Scan QR">
+
+                            <!-- Success Overlay -->
+                            <div id="qr-success"
+                                class="absolute inset-0 bg-green-500 flex flex-col items-center justify-center text-white opacity-0 transition-opacity duration-300">
+                                <div
+                                    class="w-16 h-16 bg-white rounded-full flex items-center justify-center text-green-500 mb-2">
+                                    <i data-lucide="check" class="w-8 h-8"></i>
+                                </div>
+                                <p class="font-bold">تم الاتصال بنجاح</p>
+                            </div>
+
+                            <!-- Click to simulate scan (hidden helper for demo) -->
+                            <button onclick="UI.simulateConnection()"
+                                class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                                title="انقر لمحاكاة المسح الضوئي"></button>
+                        </div>
+
+                        <div id="connection-steps" class="text-sm text-gray-500 bg-white/5 p-4 rounded-xl text-right">
+                            <ol class="list-decimal list-inside space-y-2">
+                                <li>افتح واتساب على هاتفك</li>
+                                <li>اضغط على القائمة (⁝) أو الإعدادات</li>
+                                <li>اختر <strong>الأجهزة المرتبطة</strong></li>
+                                <li>وجه الكاميرا نحو الرمز المربع أعلاه</li>
+                            </ol>
+                        </div>
+
+                        <div id="connected-status" class="hidden text-center space-y-4">
+                            <div class="p-4 bg-green-500/10 border border-green-500/20 rounded-xl">
+                                <p class="text-green-400 font-bold flex items-center justify-center gap-2">
+                                    <span class="w-3 h-3 bg-green-500 rounded-full animate-pulse"></span>
+                                    رقم الواتساب متصل ونشط
+                                </p>
+                                <p class="text-xs text-gray-400 mt-2" id="connected-number">+201xxxxxxxxx</p>
+                            </div>
+                            <button onclick="UI.disconnectWhatsApp()"
+                                class="btn w-full bg-red-500/10 text-red-400 hover:bg-red-500/20">تسجيل الخروج</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Chat Simulatior View -->
+                <div id="view-chat-sim" class="view hidden p-4 h-full flex flex-col items-center justify-center">
+                    <div
+                        class="w-full max-w-4xl h-[90%] bg-glass border border-white/10 rounded-2xl flex overflow-hidden shadow-2xl">
+                        <!-- Chat List -->
+                        <div class="w-80 bg-black/20 border-l border-white/5 flex flex-col">
+                            <div class="p-4 border-b border-white/5 bg-white/5">
+                                <h3 class="font-semibold">المحادثات النشطة</h3>
+                            </div>
+                            <div class="flex-1 overflow-y-auto p-2 space-y-2">
+                                <div class="p-3 rounded-lg bg-green-500/10 border border-green-500/20 cursor-pointer">
+                                    <div class="flex justify-between mb-1">
+                                        <span class="font-bold text-sm">عميل جديد</span>
+                                        <span class="text-xs text-green-400">الآن</span>
+                                    </div>
+                                    <p class="text-xs text-gray-400 truncate">بدء محادثة تجريبية...</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Chat Area -->
+                        <div class="flex-1 flex flex-col bg-slate-900/50 relative">
+                            <!-- Background Doodle for Whatsapp feel -->
+                            <div
+                                class="absolute inset-0 opacity-5 bg-[url('https://user-images.githubusercontent.com/15075759/28719144-86dc0f70-73b1-11e7-911d-60d70fcded21.png')]">
+                            </div>
+
+                            <div class="p-4 bg-white/5 border-b border-white/5 z-10 flex items-center justify-between">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-10 h-10 rounded-full bg-gray-700 flex items-center justify-center">
+                                        <i data-lucide="user" class="text-gray-400"></i>
+                                    </div>
+                                    <div>
+                                        <h4 class="font-bold">عميل تجريبي</h4>
+                                        <span class="text-xs text-green-400 flex items-center gap-1">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-green-500"></span>
+                                            متصل
+                                        </span>
+                                    </div>
+                                </div>
+                                <div class="flex gap-2">
+                                    <button class="icon-btn" onclick="ai.resetSession()" title="Reset AI Memory"><i
+                                            data-lucide="refresh-cw"></i></button>
+                                </div>
+                            </div>
+
+                            <div id="chat-messages" class="flex-1 overflow-y-auto p-4 space-y-4 z-10">
+                                <!-- Messages will appear here -->
+                                <div class="flex justify-center">
+                                    <span class="text-xs bg-black/40 px-3 py-1 rounded-full text-gray-400">اليوم</span>
+                                </div>
+                                <div class="msg-bot max-w-[80%] mr-auto">
+                                    <div
+                                        class="bg-gray-800 p-3 rounded-2xl rounded-tl-none border border-white/5 shadow-md">
+                                        <p class="text-sm">مرحباً بك! أنا المساعد الذكي. كيف يمكنني مساعدتك اليوم في
+                                            اختيار منتجاتنا المميزة؟</p>
+                                    </div>
+                                    <span class="text-[10px] text-gray-500 mt-1 block">AI Assistant</span>
+                                </div>
+                            </div>
+
+                            <div class="p-4 bg-white/5 z-10 border-t border-white/5">
+                                <form onsubmit="handleChatSubmit(event)" class="flex gap-3">
+                                    <button type="button"
+                                        class="p-3 rounded-full hover:bg-white/10 transition-colors text-gray-400">
+                                        <i data-lucide="plus"></i>
+                                    </button>
+                                    <input type="text" id="chat-input"
+                                        class="flex-1 bg-black/40 border border-white/10 rounded-full px-5 py-3 focus:outline-none focus:border-primary transition-all text-sm h-12"
+                                        placeholder="اكتب رسالة (بصفتك العميل)...">
+                                    <button type="submit"
+                                        class="w-12 h-12 rounded-full bg-green-600 hover:bg-green-500 flex items-center justify-center text-white shadow-lg shadow-green-600/20 transition-all transform hover:scale-105">
+                                        <i data-lucide="send" class="ml-1"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Orders View -->
+                <div id="view-orders" class="view hidden p-8 overflow-y-auto h-full">
+                    <div
+                        class="flex gap-4 mb-6 sticky top-0 bg-gray-900/95 z-20 pb-4 border-b border-white/5 backdrop-blur">
+                        <button class="filter-btn active" data-filter="all">الكل</button>
+                        <button class="filter-btn" data-filter="new">جديد</button>
+                        <button class="filter-btn" data-filter="approved">تم الموافقة</button>
+                        <button class="filter-btn" data-filter="delivered">تم التسليم</button>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6" id="orders-grid">
+                        <!-- Cards injected via JS -->
+                    </div>
+                </div>
+
+                <!-- Settings View -->
+                <div id="view-settings" class="view hidden p-8 overflow-y-auto h-full">
+                    <div class="max-w-2xl mx-auto space-y-6">
+                        <div class="card p-6">
+                            <h3 class="text-lg font-bold mb-4 flex items-center gap-2">
+                                <i data-lucide="settings" class="text-primary"></i> إعدادات عامة
+                            </h3>
+                            <div class="space-y-4">
+                                <div class="form-group">
+                                    <label>اسم البرنامج</label>
+                                    <input type="text" id="setting-app-name" class="input" value="AutoSales AI">
+                                </div>
+                                <div class="form-group">
+                                    <label>رقم الواتساب الرئيسي</label>
+                                    <input type="text" id="setting-whatsapp" class="input" placeholder="+201xxxxxxxxx">
+                                </div>
+                                <div class="form-group">
+                                    <label>مفتاح API الذكاء الاصطناعي</label>
+                                    <div class="relative">
+                                        <input type="password" id="setting-apikey" class="input pr-10">
+                                        <button
+                                            class="absolute top-1/2 left-3 -translate-y-1/2 text-gray-400 hover:text-white"
+                                            onclick="togglePasswordVisibility('setting-apikey')">
+                                            <i data-lucide="eye"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <button onclick="saveSettings()" class="btn btn-primary w-full">حفظ الاعدادات</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Delivery Settings View -->
+                <div id="view-delivery" class="view hidden p-8 overflow-y-auto h-full">
+                    <div class="max-w-3xl mx-auto card p-6">
+                        <h3 class="text-lg font-bold mb-6 flex items-center gap-2">
+                            <i data-lucide="map-pin" class="text-orange-500"></i> تكاليف الشحن بالمحافظات
+                        </h3>
+
+                        <div class="flex gap-2 mb-4">
+                            <select id="gov-select" class="input flex-1">
+                                <option value="" disabled selected>اختر محافظة</option>
+                                <!-- Populated by JS -->
+                            </select>
+                            <input type="number" id="gov-price" class="input w-32" placeholder="السعر">
+                            <button onclick="addGovPrice()" class="btn btn-primary">إضافة / تعديل</button>
+                        </div>
+
+                        <div class="bg-black/20 rounded-xl overflow-hidden border border-white/5">
+                            <table class="w-full text-right" id="delivery-table">
+                                <thead class="bg-white/5 text-gray-400 text-sm">
+                                    <tr>
+                                        <th class="p-3">المحافظة</th>
+                                        <th class="p-3">سعر الشحن</th>
+                                        <th class="p-3 w-20"></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="delivery-list" class="divide-y divide-white/5"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Developer View -->
+                <div id="view-developer" class="view hidden p-8 overflow-y-auto h-full">
+                    <div id="dev-login" class="max-w-md mx-auto card p-8 text-center mt-20">
+                        <i data-lucide="lock" class="w-12 h-12 text-red-500 mx-auto mb-4"></i>
+                        <h3 class="text-xl font-bold mb-2">منطقة المطورين</h3>
+                        <p class="text-gray-400 mb-6 text-sm">أدخل كلمة المرور للوصول إلى أدوات التعديل البرمجي</p>
+                        <input type="password" id="dev-password" class="input mb-4 text-center" placeholder="Password">
+                        <button onclick="checkDevAuth()" class="btn btn-secondary w-full">دخول</button>
+                    </div>
+
+                    <div id="dev-panel" class="hidden h-full flex flex-col">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="text-xl font-bold font-mono text-green-400">Code Injector v1.0</h3>
+                            <button onclick="logoutDev()" class="text-sm text-red-400 hover:underline">خروج</button>
+                        </div>
+                        <div
+                            class="flex-1 bg-[#1e1e1e] rounded-xl border border-white/10 overflow-hidden flex flex-col">
+                            <div class="bg-[#252526] p-2 flex items-center gap-2 border-b border-black">
+                                <div class="w-3 h-3 rounded-full bg-red-500"></div>
+                                <div class="w-3 h-3 rounded-full bg-yellow-500"></div>
+                                <div class="w-3 h-3 rounded-full bg-green-500"></div>
+                                <span class="ml-2 text-xs text-gray-400 font-mono">custom_script.js</span>
+                            </div>
+                            <textarea id="code-editor"
+                                class="flex-1 bg-transparent p-4 font-mono text-sm text-green-500 focus:outline-none resize-none"
+                                spellcheck="false" placeholder="// Write your JavaScript code here to modify the application runtime...
+// Example: document.body.style.background = 'red';"></textarea>
+                        </div>
+                        <div class="mt-4 flex justify-end gap-3">
+                            <button onclick="runCode()" class="btn btn-primary bg-green-600 hover:bg-green-700">
+                                <i data-lucide="play" class="w-4 h-4 mr-2"></i> تنفيذ وحفظ التعديل
+                            </button>
+                        </div>
+                        <p class="mt-2 text-xs text-gray-500">* التعديلات سيتم حفظها وتنفيذها تلقائياً عند بدء التشغيل.
+                        </p>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+
+        <!-- Toast Notification Container -->
+        <div id="toast-container" class="fixed bottom-6 left-6 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+        <!-- Custom Modal -->
+        <div id="modal-overlay"
+            class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+            <div id="modal-content"
+                class="bg-gray-900 border border-white/10 rounded-2xl w-full max-w-lg shadow-2xl transform transition-all scale-95 opacity-0">
+                <!-- Content injected -->
+            </div>
+        </div>
+
+    </div>
+
+    <script src="js/state.js"></script>
+    <script src="js/ai.js"></script>
+    <script src="js/ui.js"></script>
+    <script src="js/main.js"></script>
+    <script>
+        // Init Lucide Icons
+        lucide.createIcons();
+    </script>
+</body>
+
+</html>
